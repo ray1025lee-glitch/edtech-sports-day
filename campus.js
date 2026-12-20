@@ -1,0 +1,497 @@
+'use strict';
+// 等角校園探索、碰撞、課堂對談。座標依照 1200×675 地圖編排。
+// 靜態像素場景由原創素材構成，並非實際建築施工平面。
+const CAMPUS_W=1200,CAMPUS_H=675;
+const classrooms={
+ ride:{room:'L103',name:'李世忠老師',course:'數位音訊編輯與實習',color:'#a9e5b8',folder:'lee',map:'L103_lee_classroom.png',
+  door:[438,461],approach:[438,429],sign:[452,512],npc:[634,272],spawn:[344,578],
+  paths:[[[344,578],[350,530],[497,550],[553,481],[625,385],[665,331],[634,272]],[[497,550],[630,608],[755,608]],[[350,530],[290,496]]],width:21},
+ swim:{room:'L105',name:'陳慶帆老師',course:'程式設計',color:'#89dcff',folder:'chen',map:'L105_chen_classroom.png',
+  door:[439,382],approach:[437,408],sign:[442,343],npc:[650,249],spawn:[344,578],
+  paths:[[[344,578],[354,526],[387,483],[456,395],[529,307],[569,246],[650,249]],[[354,526],[518,582],[630,617],[754,613]]],width:20},
+ run:{room:'L110',name:'顧大維老師',course:'教育科技概論',color:'#ffd16d',folder:'david',map:'L110_david_classroom.png',
+  door:[913,251],approach:[907,282],sign:[917,202],npc:[315,356],spawn:[314,586],
+  paths:[[[314,586],[324,574],[365,579],[425,591],[464,570],[459,538],[450,494],[416,459],[384,431],[350,399],[322,370],[315,356]],[[425,591],[510,608],[608,606]],[[464,570],[532,561]]],width:12}
+};
+const hallPaths=[
+ [[163,320],[270,360],[354,392],[437,423],[593,475],[678,381],[749,304],[817,242],[907,282],[986,335]],
+ [[316,438],[322,409],[354,392]],[[437,423],[437,408]],[[437,423],[438,429]],[[907,282],[907,274]]
+];
+const frogPortraits=['01_listen','02_think','03_surprise','04_answer','05_confused','06_confident'];
+const portraitFiles={
+ swim:['chen_01_teaching','chen_02_qrcode','chen_03_gemini','chen_04_wrist_pain','chen_05_swimming_idea','chen_06_rules','chen_07_ready'],
+ run:['david_01_game','david_02_reflection','david_03_recycle','david_04_wilderness','david_05_mountain','david_06_rules','david_07_ready'],
+ ride:['lee_01_headphones','lee_02_microphone','lee_03_listen','lee_04_cycling_idea','lee_05_recorder','lee_06_rules','lee_07_ready']
+};
+// [教授立繪索引, 奶蛙表情索引, 教授台詞, 學生回應]；可直接在此修改故事。
+const classroomDialogue={
+ swim:[
+ [0,0,'同學，今天要來製作一個電動玩具小遊戲！先安裝 VS Code、Git 和 Node.js，再登入 HackMD，記錄你的製作過程。','……老師，這幾個都要裝好嗎？'],
+ [1,4,'好，我們先來點個名。手機拿出來，掃一下 QR Code。','（默默拿出手機）'],
+ [2,1,'接下來遇到不會的程式問題，我們可以先想一想，再來問 Gemini，記得自己理解程式碼。','原來不是直接複製答案就好！'],
+ [3,2,'等等……今天手腕怎麼有點痛？一直打程式也該活動一下了。','老師，您還好嗎？'],
+ [4,2,'不如換個地方上課吧！我們去游泳一下，把程式設計知識帶到泳池裡。','蛤？現在要去游泳？！'],
+ [5,1,'游泳的時候會出現程式設計題目。答對就能加速，答錯會減速休息。','所以一邊划水，一邊動腦！'],
+ [6,5,'來吧，準備好了嗎？看看誰能先游到終點！','好！接受挑戰！']
+ ],
+ run:[
+ [0,3,'同學，今天的教育科技概論，我們先用一個遊戲來體驗學習！','太好了，今天不用只聽講！'],
+ [1,1,'玩完遊戲可不是結束喔！請大家寫一份反思，想想剛才的體驗和學習有什麼關係。','要從自己的經驗中整理出學到的東西！'],
+ [2,0,'還有，遊戲結束後，大家記得把用過的紙張回收。','收到，我會把紙整理好！'],
+ [3,2,'我平常也會帶荒野戶外活動。很多學習並不一定要在教室裡發生。','老師，這次要到戶外活動嗎？'],
+ [4,2,'沒錯！我們到學校附近的山走走，來一場結合教育科技知識的登山賽跑！','等等，真的要用跑的嗎？！'],
+ [5,4,'路上會遇到問題。答對可以加速，答錯就要原地喘口氣，休息三秒才能繼續。','知道了，先想清楚再回答！'],
+ [6,5,'準備好了嗎？出發之前想想，你希望從這場遊戲學到什麼？','我要一邊跑、一邊學，最後再好好反思！']
+ ],
+ ride:[
+ [0,0,'同學，今天的數位音訊編輯與實習，先把耳機戴好，我們來聽聽不同的聲音。','老師，我已經準備好耳機了！'],
+ [1,1,'錄音不只是按下錄音鍵。麥克風的位置、收音距離和環境噪音都會影響成果。','所以錄音前要先觀察周圍的環境。'],
+ [2,0,'仔細聽看看，聲音的音量、音色和空間感有什麼不同？','好像每一種聲音都有自己的特色！'],
+ [3,2,'既然要認識環境聲音，不如走出教室。我們去淡江大橋騎腳踏車！','騎車也能上音訊課嗎？'],
+ [4,3,'當然！想像沿途的風聲、輪胎聲與環境聲，都是可以觀察的音訊素材。','原來生活中到處都是聲音素材！'],
+ [5,4,'途中會有數位音訊的知識問答。答對就加速，答錯則要下車休息三秒。','那我可要仔細聽清楚每一題！'],
+ [6,5,'安全第一！現在準備好你的單車，我們出發吧！','沒問題，淡江大橋見！']
+ ]
+};
+const campusState={pos:{x:316,y:438},dir:'down',moving:false,walkClock:0,room:null,dialogue:0,keys:new Set(),touch:new Set(),route:[],completed:new Set(),hint:null,transform:{x:0,y:0,s:1},view:null};
+const campusPhases=['hall','classroom','dialogue'];
+let campusReady=false,campusDialogueLines=[];
+const campDist=(x,y,p)=>Math.hypot(x-p[0],y-p[1]);
+function addCampAssets(){
+ load('hall_map','campus/hallway.png');
+ for(const [key,room] of Object.entries(classrooms)){
+  load('room_'+key,'campus/'+room.map);
+  load('npc_'+key,'campus/npc/'+room.folder+'.png');
+  portraitFiles[key].forEach((name,i)=>load('portrait_'+key+'_'+i,'teacher/'+room.folder+'/dialogue/'+name+'.png'));
+ }
+ frogPortraits.forEach((name,i)=>load('frog_portrait_'+i,'player/dialogue/'+name+'.png'));
+ for(const dir of ['up','down','left','right'])for(let i=1;i<=4;i++)load('walk_'+dir+'_'+i,'player/walk/player_'+dir+'_'+i+'.png');
+ for(const sport of ['swim','run','ride'])for(const [mode,n] of [['move',4],['tired',2]])for(let i=1;i<=n;i++)load('frog_'+sport+'_'+mode+'_'+i,'player/sports/'+sport+'/'+sport+'_'+mode+'_'+i+'.png');
+ load('frog_victory','player/victory/victory.png');
+ const info=$('campus-info'),controls=$('campus-controls');
+ controls.querySelectorAll('[data-dir]').forEach(b=>{
+  const clear=()=>campusState.touch.delete(b.dataset.dir);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);campusState.touch.add(b.dataset.dir);campusState.route=[]});
+  b.addEventListener('pointerup',clear);b.addEventListener('pointercancel',clear);b.addEventListener('lostpointercapture',clear);
+ });
+ $('camp-interact').onclick=campusInteract;
+ const directions={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+ window.addEventListener('keydown',e=>{
+  if(!campusPhases.includes(phase)||e.target?.closest?.('#audio-panel'))return;
+  if(phase==='dialogue'){
+   if(e.code==='KeyE'||(['Enter','Space'].includes(e.code)&&e.target?.tagName!=='BUTTON')){e.preventDefault();if(!e.repeat)nextDialogue()}
+   else if(e.code==='Escape'){e.preventDefault();closeDialogue()}
+   return;
+  }
+  if(directions[e.code]){
+   e.preventDefault();campusState.keys.add(directions[e.code]);campusState.route=[];
+  }
+  if(e.code==='KeyE'){e.preventDefault();if(!e.repeat)campusInteract()}
+  if(e.code==='Escape'&&phase==='classroom'){e.preventDefault();enterCampus(false)}
+ });
+ window.addEventListener('keyup',e=>{if(directions[e.code])campusState.keys.delete(directions[e.code])});
+ window.addEventListener('blur',resetCampusMove);
+ c.addEventListener('pointerdown',e=>{
+  if(!['hall','classroom'].includes(phase)||!$('audio-panel').hidden)return;
+  const rect=c.getBoundingClientRect(),t=campusState.transform;
+  const x=((e.clientX-rect.left)*W/rect.width-t.x)/t.s,y=((e.clientY-rect.top)*H/rect.height-t.y)/t.s;
+  if(phase==='hall'){
+   // 標示可點擊，引導玩家走到門口；必須再按 E 才進入。
+   for(const r of Object.values(classrooms))if(Math.abs(x-r.sign[0])<76&&Math.abs(y-r.sign[1])<32){navigateTo(r.approach);return}
+  }else{
+   const room=classrooms[campusState.room];
+   if(campDist(x,y,room.npc)<88){navigateTo(teacherApproach(room));return}
+  }
+  navigateTo([x,y]);
+ });
+ campusReady=true;
+}
+function resetCampusMove(){campusState.keys.clear();campusState.touch.clear();campusState.route=[];campusState.moving=false}
+function hideCampus(){
+ if(!campusReady)return;
+ resetCampusMove();$('campus-info').hidden=true;$('campus-controls').hidden=true;
+}
+function updateCampusUI(){
+ const hall=phase==='hall',room=classrooms[campusState.room];
+ $('campus-info').hidden=false;$('campus-controls').hidden=phase==='dialogue';
+ $('campus-location').textContent=hall?'文學館・一樓':room.room+' 教室';
+ $('campus-task').textContent=hall?'走到教室門口，按 E 進入':'走到教授前方，按 E 對談';
+ $('campus-progress').textContent='已挑戰 '+campusState.completed.size+' / 3';
+ $('campus-rooms').hidden=!hall;
+ if(hall){
+  $('campus-rooms').innerHTML=Object.entries(classrooms).map(([k,r])=>'<button type="button" class="room-route" id="camp-route-'+k+'" style="--room-color:'+r.color+'" title="走向'+r.room+'門口"><b>'+r.room+'</b>'+(campusState.completed.has(k)?' ✓':'')+' <span aria-hidden="true">›</span></button>').join('');
+  for(const [k,r] of Object.entries(classrooms))$('camp-route-'+k).onclick=()=>navigateTo(r.approach);
+ }
+}
+function enterCampus(fresh=false){
+ gameAudio.leaveFinish();phase='hall';$('celebration').hidden=true;confetti=[];held=false;
+ $('home').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;$('stroke').hidden=true;
+ if(fresh){campusState.completed.clear();campusState.room=null;}
+ const approach=classrooms[campusState.room]?.approach;
+ campusState.pos=fresh||!approach?{x:316,y:438}:{x:approach[0],y:approach[1]};
+ campusState.dir='down';campusState.view=null;resetCampusMove();updateCampusUI();updateHint();
+}
+function enterClassroom(k,fromDialogue=false){
+ phase='classroom';kind=k;campusState.room=k;
+ $('overlay').hidden=true;$('hud').hidden=true;$('stroke').hidden=true;$('home').hidden=false;
+ const r=classrooms[k],point=fromDialogue?teacherApproach(r):r.spawn;
+ campusState.pos={x:point[0],y:point[1]};campusState.dir='up';campusState.view=null;resetCampusMove();updateCampusUI();updateHint();
+}
+function teacherApproach(r){
+ const path=r.paths[0],a=path.at(-2),b=r.npc,d=campDist(...a,b)||1;
+ return [b[0]+(a[0]-b[0])*Math.min(34,d)/d,b[1]+(a[1]-b[1])*Math.min(34,d)/d];
+}
+function campusTarget(){
+ const {x,y}=campusState.pos;
+ if(phase==='hall'){
+  let nearest=null;
+  for(const [k,r] of Object.entries(classrooms)){
+   const d=campDist(x,y,r.approach);
+   if(d<=42&&(!nearest||d<nearest.d))nearest={type:'door',key:k,d,text:r.room+'・進入教室'};
+  }
+  return nearest;
+ }
+ if(phase==='classroom'){
+  const r=classrooms[campusState.room];
+  if(campDist(x,y,r.npc)<54)return {type:'teacher',text:'與'+r.name+'對談'};
+  if(campDist(x,y,r.spawn)<40)return {type:'exit',text:'返回走廊'};
+ }
+ return null;
+}
+function updateHint(){
+ campusState.hint=campusTarget();
+ const btn=$('camp-interact'),text=campusState.hint?.text||(phase==='hall'?'靠近教室門口':'靠近教授或出口');
+ btn.disabled=!campusState.hint;
+ if($('camp-interact-text').textContent!==text)$('camp-interact-text').textContent=text;
+}
+function campusInteract(){
+ if(!['hall','classroom'].includes(phase))return;
+ const target=campusTarget();if(!target)return;
+ gameAudio.cue('click');
+ if(target.type==='door')enterClassroom(target.key);
+ else if(target.type==='exit')enterCampus(false);
+ else openDialogue();
+}
+function pathsForScene(){return phase==='hall'?{paths:hallPaths,width:24}:classrooms[campusState.room]}
+function segmentProjection(x,y,a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));
+ const px=a[0]+dx*t,py=a[1]+dy*t;return {x:px,y:py,d:Math.hypot(x-px,y-py),dx,dy};
+}
+function nearestPath(x,y){
+ const scene=pathsForScene();let best;
+ for(const path of scene.paths)for(let i=1;i<path.length;i++){
+  const p=segmentProjection(x,y,path[i-1],path[i]);
+  if(!best||p.d<best.d)best=p;
+ }
+ return best;
+}
+function walkable(x,y){return nearestPath(x,y).d<=pathsForScene().width&&(phase==='hall'||campDist(x,y,classrooms[campusState.room].npc)>=19)}
+function navigateTo(pt){
+ if(!['hall','classroom'].includes(phase))return;
+ // 小型路網尋徑：將出發點及目標點投影到中心線，再以 Dijkstra 搜尋。
+ const {paths}=pathsForScene(),nodes=[],links=[];
+ function node(p){let i=nodes.findIndex(n=>n[0]===p[0]&&n[1]===p[1]);if(i<0){i=nodes.length;nodes.push(p);links.push([])}return i}
+ function edge(a,b){const d=campDist(...nodes[a],nodes[b]);links[a].push([b,d]);links[b].push([a,d])}
+ const segments=[];
+ for(const path of paths)for(let j=1;j<path.length;j++){const a=node(path[j-1]),b=node(path[j]);segments.push([a,b]);edge(a,b)}
+ function attach(p){
+  let best=null;
+  for(const [a,b] of segments){const q=segmentProjection(p[0],p[1],nodes[a],nodes[b]);if(!best||q.d<best.d)best={...q,a,b}}
+  const i=node([best.x,best.y]);edge(i,best.a);edge(i,best.b);return i;
+ }
+ const start=attach([campusState.pos.x,campusState.pos.y]),end=attach(pt);
+ if(start===end){campusState.route=[nodes[end]];return}
+ // 支援同一段線上的兩個投影點，避免繞到端點再折返。
+ if(walkable(...nodes[start])&&walkable(...nodes[end])){
+  const direct=Array.from({length:13},(_,i)=>[nodes[start][0]+(nodes[end][0]-nodes[start][0])*i/12,nodes[start][1]+(nodes[end][1]-nodes[start][1])*i/12]);
+  if(direct.every(p=>walkable(...p)))edge(start,end);
+ }
+ const dist=nodes.map(()=>Infinity),prev=nodes.map(()=>-1),seen=new Set();dist[start]=0;
+ while(seen.size<nodes.length){
+  let u=-1;for(let i=0;i<nodes.length;i++)if(!seen.has(i)&&(u<0||dist[i]<dist[u]))u=i;
+  if(u<0||dist[u]===Infinity||u===end)break;seen.add(u);
+  for(const [v,d] of links[u])if(dist[u]+d<dist[v]){dist[v]=dist[u]+d;prev[v]=u}
+ }
+ if(!Number.isFinite(dist[end]))return;
+ const route=[];for(let i=end;i>=0;i=prev[i]){route.unshift(nodes[i]);if(i===start)break}
+ campusState.route=route;
+}
+function updateCampus(dt){
+ if(!['hall','classroom'].includes(phase))return;
+ const {keys,touch,pos}=campusState,pressed=k=>keys.has(k)||touch.has(k);
+ let dx=Number(pressed('right'))-Number(pressed('left')),dy=Number(pressed('down'))-Number(pressed('up'));
+ if(dx||dy)campusState.route=[];
+ else if(campusState.route.length){
+  let goal=campusState.route[0],d=campDist(pos.x,pos.y,goal);
+  if(d<4){campusState.route.shift();goal=campusState.route[0]}
+  if(goal){dx=goal[0]-pos.x;dy=goal[1]-pos.y}
+ }
+ const len=Math.hypot(dx,dy);campusState.moving=false;
+ if(len>.01){
+  dx/=len;dy/=len;let step=142*dt;
+  if(campusState.route.length)step=Math.min(step,len);
+  const nx=pos.x+dx*step,ny=pos.y+dy*step,ox=pos.x,oy=pos.y;
+  if(walkable(nx,ny)){pos.x=nx;pos.y=ny}
+  else{
+   // 撞到桌椅或牆時可以貼著通道滑動，而不是卡在斜向走廊。
+   if(walkable(nx,pos.y))pos.x=nx;
+   if(walkable(pos.x,ny))pos.y=ny;
+   if(Math.hypot(pos.x-ox,pos.y-oy)<.01){let pr=nearestPath(nx,ny);const d=Math.hypot(pr.dx,pr.dy)||1,ax=pr.dx/d,ay=pr.dy/d,along=(dx*ax+dy*ay)*step;
+    if(walkable(pos.x+ax*along,pos.y+ay*along)){pos.x+=ax*along;pos.y+=ay*along}}
+  }
+  campusState.moving=Math.hypot(pos.x-ox,pos.y-oy)>.03;
+  if(campusState.moving){campusState.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');campusState.walkClock+=dt}
+ }
+ updateHint();
+}
+// 圖像腳底錨點：由各 PNG 的實際不透明區域取得，避免透明留白造成漂移。
+const spriteBounds={
+ 'walk_down_1':[76,14,189,289],
+ 'walk_down_2':[65,13,193,289],
+ 'walk_down_3':[54,13,195,291],
+ 'walk_down_4':[50,13,185,291],
+ 'walk_left_1':[94,11,148,286],
+ 'walk_left_2':[65,11,169,280],
+ 'walk_left_3':[66,11,157,286],
+ 'walk_left_4':[52,11,164,280],
+ 'walk_right_1':[93,4,149,288],
+ 'walk_right_2':[80,4,170,285],
+ 'walk_right_3':[72,4,155,288],
+ 'walk_right_4':[62,4,166,287],
+ 'walk_up_1':[76,11,186,287],
+ 'walk_up_2':[65,11,190,287],
+ 'walk_up_3':[54,11,190,287],
+ 'walk_up_4':[47,10,191,288],
+ 'frog_ride_move_1':[24,25,247,253],
+ 'frog_ride_move_2':[26,25,245,253],
+ 'frog_ride_move_3':[24,25,247,253],
+ 'frog_ride_move_4':[25,25,246,253],
+ 'frog_ride_tired_1':[20,48,252,233],
+ 'frog_ride_tired_2':[21,44,251,237],
+ 'frog_run_move_1':[47,41,175,228],
+ 'frog_run_move_2':[65,39,137,228],
+ 'frog_run_move_3':[34,41,186,224],
+ 'frog_run_move_4':[53,41,141,228],
+ 'frog_run_tired_1':[47,80,165,193],
+ 'frog_run_tired_2':[46,75,163,200],
+ 'frog_swim_move_1':[21,71,274,154],
+ 'frog_swim_move_2':[25,71,211,156],
+ 'frog_swim_move_3':[22,71,211,148],
+ 'frog_swim_move_4':[14,74,269,159],
+ 'frog_swim_tired_1':[31,80,215,156],
+ 'frog_swim_tired_2':[28,80,219,161],
+ 'npc_swim':[220,53,346,634],
+ 'npc_run':[144,42,383,646],
+ 'npc_ride':[119,42,340,645],
+};
+function spriteAt(key,x,y,scale){
+ const im=images[key],bounds=spriteBounds[key];if(!loaded(im)||!bounds)return 0;
+ const [sx,sy,sw,sh]=bounds,w=sw*scale,h=sh*scale;
+ g.drawImage(im,sx,sy,sw,sh,Math.round(x-w/2),Math.round(y-h),Math.round(w),Math.round(h));
+ return h;
+}
+function mapLabel(text,x,y,color='#fff',fontSize=16){
+ const markerScale=Math.min(1,1.25/campusState.transform.s);
+ g.save();g.translate(x,y);g.scale(markerScale,markerScale);
+ g.font='900 '+fontSize+'px "Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
+ const w=g.measureText(text).width+20;g.fillStyle='#132237ed';g.fillRect(-w/2,-14,w,28);g.strokeStyle=color;g.lineWidth=2;g.strokeRect(-w/2,-14,w,28);g.fillStyle=color;g.fillText(text,0,0);
+ g.restore();
+}
+function campRing(x,y,color,active=false){
+ const pulse=active?Math.sin(clock*6)*2:0;
+ g.beginPath();g.ellipse(x,y,active?20+pulse:14,active?9:6,0,0,Math.PI*2);g.fillStyle=color+'40';g.fill();g.lineWidth=active?3:2;g.strokeStyle=color;g.stroke();
+}
+function renderCampus(dt=.016){
+ const hall=phase==='hall',r=classrooms[campusState.room],im=images[hall?'hall_map':'room_'+campusState.room];
+ g.fillStyle='#9a9a9d';g.fillRect(0,0,W,H);
+ if(!loaded(im))return;
+ // 使用單一背景等比例 cover 填滿，不再疊加第二張地圖。
+ // 走廊近距離放大 2.45 倍、教室 1.23 倍，鏡頭平滑追蹤玩家。
+ const zoom=hall?2.45:1.23;
+ const scale=Math.max(W/CAMPUS_W,H/CAMPUS_H)*zoom,vw=W/scale,vh=H/scale;
+ const maxX=Math.max(0,CAMPUS_W-vw),maxY=Math.max(0,CAMPUS_H-vh);
+ const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+ const roomKey=hall?'hall':campusState.room;
+ let view=campusState.view;
+ const fresh=!view||view.room!==roomKey||Math.abs(view.w-vw)>.01||Math.abs(view.h-vh)>.01;
+ if(fresh)view={room:roomKey,w:vw,h:vh,x:maxX/2,y:maxY/2};
+ const p=campusState.pos;
+ const tx=clamp(p.x-vw*.50,0,maxX),ty=clamp(p.y-vh*.57,0,maxY);
+ const blend=fresh?1:1-Math.exp(-Math.max(0,dt)*12);
+ view.x=clamp(view.x+(tx-view.x)*blend,0,maxX);view.y=clamp(view.y+(ty-view.y)*blend,0,maxY);
+ campusState.view=view;
+ const s=scale,ox=-view.x*s,oy=-view.y*s;
+ campusState.transform={x:ox,y:oy,s};
+ g.save();g.translate(ox,oy);g.scale(s,s);g.drawImage(im,0,0,CAMPUS_W,CAMPUS_H);
+ const {x,y}=campusState.pos;
+ if(hall){
+  for(const [k,room] of Object.entries(classrooms)){
+   const active=campusState.hint?.key===k;
+   campRing(...room.approach,room.color,active);
+   g.strokeStyle=room.color;g.lineWidth=2;g.beginPath();g.moveTo(room.door[0],room.door[1]);g.lineTo(room.sign[0],room.sign[1]);g.stroke();
+   mapLabel(room.room+(campusState.completed.has(k)?' ✓':''),...room.sign,room.color,15);
+  }
+ }else{
+  campRing(...r.spawn,'#a6c8ed',campusState.hint?.type==='exit');
+  mapLabel('出口',r.spawn[0]-30,r.spawn[1]+31,'#c9e1ff',14);
+  campRing(...r.npc,r.color,campusState.hint?.type==='teacher');
+ }
+ // 點擊尋徑時顯示目的地，但不直接觸發門或對談。
+ if(campusState.route.length){const dst=campusState.route.at(-1);campRing(...dst,'#fff0a0',true)}
+ function drawFrog(){
+  g.fillStyle='#17213455';g.beginPath();g.ellipse(x,y,14,5,0,0,Math.PI*2);g.fill();
+  const frame=campusState.moving?Math.floor(campusState.walkClock*8)%4+1:1;
+  spriteAt('walk_'+campusState.dir+'_'+frame,x,y, hall?.19:.225);
+  // 探索畫面不另外顯示玩家頭頂名牌，減少畫面遮擋。
+ }
+ function drawNpc(){
+  g.fillStyle='#17213455';g.beginPath();g.ellipse(...r.npc,16,6,0,0,Math.PI*2);g.fill();
+  spriteAt('npc_'+campusState.room,...r.npc,.132);
+  if(phase!=='dialogue')mapLabel(r.name,r.npc[0],r.npc[1]-100,r.color,15);
+ }
+ if(hall)drawFrog();else if(y<r.npc[1]){drawFrog();drawNpc()}else{drawNpc();drawFrog()}
+ // L110 的入口柱是前景物件；路徑從柱後通過時，重新繪製柱面形成遮擋。
+ if(!hall&&campusState.room==='run'&&x>315&&x<402&&y<602&&y>540){
+  g.save();g.beginPath();g.moveTo(339,574);g.lineTo(366,560);g.lineTo(391,574);g.lineTo(391,632);g.lineTo(366,653);g.lineTo(340,649);g.closePath();g.clip();
+  g.drawImage(im,0,0,CAMPUS_W,CAMPUS_H);g.restore();
+ }
+ g.restore();
+}
+function openDialogue(){
+ resetCampusMove();phase='dialogue';campusState.dialogue=0;
+ campusDialogueLines=classroomDialogue[campusState.room].flatMap(([teacher,frog,line,reply])=>[{teacher,frog,speaker:'teacher',text:line},{teacher,frog,speaker:'frog',text:reply}]);
+ $('campus-controls').hidden=true;$('campus-info').hidden=true;
+ show('<div class="dialogue-portraits"><img id="teacher-portrait" alt="教授"><img id="frog-portrait" alt="奶蛙"></div><div class="dialogue-box"><div class="dialogue-top"><strong id="dialogue-speaker"></strong><span id="dialogue-counter"></span></div><p id="dialogue-text" aria-live="polite"></p><div class="dialogue-buttons"><button id="dialogue-exit" class="subtle">離開對話</button><button id="dialogue-prev" class="secondary">上一句</button><button id="dialogue-next" class="primary">下一句 <kbd>E</kbd></button></div></div>','dialogue');
+ $('dialogue-next').onclick=nextDialogue;$('dialogue-prev').onclick=()=>{if(campusState.dialogue>0){campusState.dialogue--;renderDialogue()}};
+ $('dialogue-exit').onclick=closeDialogue;renderDialogue();
+}
+function renderDialogue(){
+ const k=campusState.room,i=campusState.dialogue,line=campusDialogueLines[i],room=classrooms[k];
+ $('teacher-portrait').src=images['portrait_'+k+'_'+line.teacher].src;
+ $('frog-portrait').src=images['frog_portrait_'+line.frog].src;
+ $('teacher-portrait').classList.toggle('inactive',line.speaker!=='teacher');
+ $('frog-portrait').classList.toggle('inactive',line.speaker!=='frog');
+ $('dialogue-speaker').textContent=line.speaker==='teacher'?room.name:'奶蛙';
+ $('dialogue-speaker').style.color=line.speaker==='teacher'?room.color:'#ffdb72';
+ $('dialogue-counter').textContent=(i+1)+' / '+campusDialogueLines.length;
+ $('dialogue-text').textContent=line.text;
+ $('dialogue-prev').disabled=i===0;
+ $('dialogue-next').innerHTML=i===campusDialogueLines.length-1?'前往運動關卡 <kbd>E</kbd>':'下一句 <kbd>E</kbd>';
+}
+function nextDialogue(){
+ if(phase!=='dialogue')return;
+ if(campusState.dialogue+1>=campusDialogueLines.length){hideCampus();setup(campusState.room);return}
+ campusState.dialogue++;renderDialogue();
+}
+function closeDialogue(){if(phase==='dialogue')enterClassroom(campusState.room,true)}
+function markCampusComplete(k){campusState.completed.add(k)}
+// 游泳者採水面上下兩層：水下部分半透明，水線和尾流另外由 Canvas 產生。
+function drawFrogSwim(key,x,y,scale,moving,tired){
+ const bounds=spriteBounds[key],im=images[key];
+ if(!bounds||!loaded(im))return 0;
+ const [sx,sy,sw,sh]=bounds,w=sw*scale,h=sh*scale;
+ const left=x-w/2,top=y-h;
+ const surface=y-h*(tired?.34:.28);
+ const wave=clock*(tired?2.2:8);
+ // 身體下方柔和的水面浮影、後方水紋。
+ g.save();g.fillStyle='#2a81bd28';g.beginPath();g.ellipse(x,surface+9,w*.48,Math.max(3,h*.11),0,0,Math.PI*2);g.fill();
+ for(let i=0;i<(moving?7:4);i++){
+  const shift=(clock*(moving?36:9)+i*13)%42;
+  let xx=left-7-shift-i*3,yy=surface+10+Math.sin(wave*.9+i)*5+i%3*5;
+  g.globalAlpha=.24+.10*(i%3);g.fillStyle=i%2?'#c0f4fb':'#72c9e9';g.fillRect(Math.round(xx),Math.round(yy),Math.max(4,14-i),2);
+ }
+ g.restore();
+ g.save();g.beginPath();g.rect(left-2,surface,w+4,y-surface+3);g.clip();g.globalAlpha=.48;
+ g.drawImage(im,sx,sy,sw,sh,Math.round(left),Math.round(top),Math.round(w),Math.round(h));g.restore();
+ g.save();g.beginPath();g.rect(left-2,top-2,w+4,surface-top+1);g.clip();
+ g.drawImage(im,sx,sy,sw,sh,Math.round(left),Math.round(top),Math.round(w),Math.round(h));g.restore();
+ // 水平水線，不把浪花固定在角色圖上；游速與疲憊會改變水花。
+ g.save();
+ for(let i=0;i<7;i++){
+  const xx=left+((i*31+wave*4)%(w+6))-3,yy=surface+Math.sin(wave+i*1.7)*3.5;
+  g.fillStyle=i%3===0?'#d8fbff':'#8fdcf3';g.globalAlpha=.45+i%3*.13;g.fillRect(Math.round(xx),Math.round(yy),9+i%3*4,2);
+ }
+ if(moving&&!tired){
+  for(let i=0;i<6;i++){
+   const f=(clock*3.4+i*.18)%1,xx=left+w*.62+i*10+f*13,yy=surface-4-Math.sin(f*Math.PI)*(8+i%3*4);
+   g.globalAlpha=1-f;g.fillStyle=i%2?'#e2faff':'#a1e4fc';
+   g.fillRect(Math.round(xx),Math.round(yy),i%2?3:4,3);
+  }
+ }
+ g.restore();return h;
+}
+// 勝利精靈圖的六個畫格。遊戲中的繪製只裁切精靈圖，不改動原圖。
+const victoryBounds=[[131,39,279,434],[628,87,285,386],[1124,34,308,439],[115,539,322,452],[621,572,305,417],[1145,533,279,458]];
+const victoryPoseHeight=458;
+// 一輪歡呼：蓄力 → 蹲下 → 起跳 → 雙手高舉 → 落地 → 揮拳。
+function victoryMotion(seconds,settled=false){
+ if(settled)return {frame:5,jump:0};
+ const t=Math.max(0,seconds)%1.8;
+ const jump=t>=.40&&t<=1.05?Math.sin((t-.40)/.65*Math.PI)*37:0;
+ const frame=t<.18?0:t<.40?1:t<.54?2:t<.94?3:t<1.12?4:5;
+ return {frame,jump};
+}
+// 停靠在終點的藍色單車；低解析度像素輪廓，與騎乘角色分開。
+function drawParkedVictoryBike(x,y){
+ g.save();g.translate(Math.round(x),Math.round(y));g.lineJoin='round';g.lineCap='round';
+ for(const wx of [-38,38]){
+  g.beginPath();g.arc(wx,-22,21,0,Math.PI*2);g.strokeStyle='#18232d';g.lineWidth=7;g.stroke();
+  g.strokeStyle='#7e8a8f';g.lineWidth=2;g.stroke();
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4;g.beginPath();g.moveTo(wx,-22);g.lineTo(wx+Math.cos(a)*18,-22+Math.sin(a)*18);g.strokeStyle='#7a878a';g.lineWidth=1.5;g.stroke()
+  }
+  g.fillStyle='#c2c8ca';g.fillRect(wx-3,-25,6,6);
+ }
+ const lines=[[-38,-22,-15,-55],[-15,-55,20,-55],[20,-55,38,-22],[-38,-22,0,-22],[0,-22,-15,-55],[0,-22,20,-55],[20,-55,16,-67]];
+ for(const [a,b,c,d] of lines){
+  g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.strokeStyle='#16313e';g.lineWidth=7;g.stroke();
+  g.strokeStyle='#4d8298';g.lineWidth=3;g.stroke();
+ }
+ g.fillStyle='#26303c';g.fillRect(-29,-62,24,6);g.fillRect(13,-69,17,5);g.fillRect(-7,-25,14,7);
+ g.fillStyle='#c2c8ca';g.fillRect(-3,-23,6,6);g.restore();
+}
+function drawFrogVictory(x,y,name,color){
+ const im=images.frog_victory;if(!loaded(im)||victoryBounds.length!==6)return false;
+ const t=Math.max(0,(performance.now()-celebrationStart)/1000), motion=victoryMotion(t,phase==='end');
+ const [sx,sy,sw,sh]=victoryBounds[motion.frame];
+ const scale=(kind==='swim'?134:kind==='ride'?153:151)/victoryPoseHeight;
+ const w=sw*scale,h=sh*scale;
+ // 水中歡呼時將下半身置於水面以下，保持浮在泳道的視覺。
+ const swim=kind==='swim',jump=motion.jump*(swim?.24:1),surface=y-1;
+ const foot=swim?surface+58-jump:y-jump,top=foot-h,left=x-w/2;
+ if(!swim){
+  g.fillStyle='#19263455';g.beginPath();g.ellipse(x,y-1,Math.max(14,w*.32-jump*.1),4,0,0,Math.PI*2);g.fill();
+  if(kind==='ride'){
+   const bikeX=Math.max(56,x-88);drawParkedVictoryBike(bikeX,y);
+  }
+ }
+ const paint=()=>g.drawImage(im,sx,sy,sw,sh,Math.round(left),Math.round(top),Math.round(w),Math.round(h));
+ if(swim){
+  g.save();g.beginPath();g.rect(left-1,top-2,w+2,Math.max(0,surface-top+2));g.clip();paint();g.restore();
+  g.save();g.beginPath();g.rect(left-1,surface,w+2,Math.max(0,foot-surface+1));g.clip();g.globalAlpha=.30;paint();g.restore();
+  g.save();g.fillStyle='#bdedfb';g.globalAlpha=.80;for(let i=0;i<7;i++){
+   const xx=x-48+i*15,yy=surface+Math.sin(t*9+i*1.8)*3;g.fillRect(Math.round(xx),Math.round(yy),9,2);
+  }g.restore();
+ }else paint();
+ label(name,x,top-9,color);
+ return true;
+}
+// 使用精緻奶蛙運動素材，仍保留教師與答題規則。
+function drawFrogRacer(r,y,name,color,laneOffset=0){
+ const x=worldX(r)-cam+laneOffset,t=Math.max(0,clock-r.since);
+ if(r.state==='win'&&winner==='player'&&['celebrate','end'].includes(phase)&&drawFrogVictory(x,y,name,color))return;
+ const fatigue=r.state==='tired'||r.state==='lose'||isResting(r);
+ const still=['idle','win'].includes(r.state)||phase==='count'||r.v<.15&&!fatigue;
+ const mode=fatigue?'tired':'move',frame=still?1:Math.floor(t*(fatigue?3.125:r.state==='boost'?12:8.5))%(fatigue?2:4)+1;
+ const key='frog_'+kind+'_'+mode+'_'+frame;
+ const scale=kind==='swim'?.64:kind==='run'?.51:.50;
+ const bounds=spriteBounds[key];
+ if(kind!=='swim'){
+  g.fillStyle='#19263455';g.beginPath();g.ellipse(x,y-1,(bounds?.[2]||150)*scale*.38,4,0,0,Math.PI*2);g.fill();
+ }
+ const baseY=kind==='swim'?y+17+Math.sin(clock*5)*1.4:y;
+ const dh=kind==='swim'?drawFrogSwim(key,x,baseY,scale,!still&&r.v>.15,fatigue):spriteAt(key,x,baseY,scale);
+ label(name,x,baseY-dh-9,color);
+ if(isResting(r))label('休息 '+Math.ceil(r.effect)+'s',x,baseY-dh-32,color);
+ else if(r.m!==1)label('×'+r.m,x,baseY-dh-32,color);
+}

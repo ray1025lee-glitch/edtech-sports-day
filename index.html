@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>教科運動會｜EdTech Sports Day</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<main>
+<section id="stage" aria-label="教科運動會遊戲">
+<canvas id="game" width="1200" height="675" aria-label="校園探索與運動競速畫面"></canvas>
+<header id="toolbar">
+  <button id="home" class="tool-button" hidden>⌂ 主選單</button>
+  <button id="audio-settings" class="tool-button" aria-expanded="false" aria-controls="audio-panel">音效</button>
+  <button id="fullscreen" class="tool-button" aria-label="切換全螢幕">⛶ 全螢幕</button>
+</header>
+<section id="audio-panel" aria-label="音效設定" hidden>
+  <div class="audio-head"><strong>音效設定</strong><button id="audio-close" class="subtle" aria-label="關閉音效設定">關閉</button></div>
+  <label for="music-volume">背景音樂 <output id="music-value">55%</output></label>
+  <input id="music-volume" type="range" min="0" max="100" value="55">
+  <label for="effect-volume">環境與動作音效 <output id="effect-value">70%</output></label>
+  <input id="effect-volume" type="range" min="0" max="100" value="70">
+  <button id="audio-mute" class="secondary" aria-pressed="false">全部靜音</button>
+</section>
+<aside id="campus-info" hidden>
+  <div class="campus-head"><strong id="campus-location"></strong><span id="campus-progress"></span></div>
+  <p id="campus-task"></p>
+  <div id="campus-rooms"></div>
+</aside>
+<section id="campus-controls" hidden aria-label="校園移動與互動">
+  <div class="campus-move">
+    <div class="direction-pad" aria-label="移動方向"><button data-dir="up" aria-label="向上">▲</button><button data-dir="left" aria-label="向左">◀</button><button data-dir="down" aria-label="向下">▼</button><button data-dir="right" aria-label="向右">▶</button></div>
+    <span><kbd>WASD</kbd> / 方向鍵<br>亦可點擊地圖移動</span>
+  </div>
+  <button id="camp-interact" class="primary"><kbd>E</kbd><span id="camp-interact-text">靠近教室門口或教授</span></button>
+</section>
+<section id="hud" aria-label="競賽進度" hidden>
+  <div class="hud-top"><strong id="hud-title"></strong><span id="hud-time">0.0 秒</span></div>
+  <div class="race-track player-track">
+    <div class="track-info"><span class="competitor">奶蛙</span><span id="player-status" class="track-status"></span><b id="player-distance">0.0 m</b></div>
+    <div class="track-rail" role="presentation"><div id="player-progress" class="track-fill"></div></div>
+  </div>
+  <div class="race-track teacher-track">
+    <div class="track-info"><span class="competitor" id="teacher-name">教授 AI</span><span id="teacher-status" class="track-status"></span><b id="teacher-distance">0.0 m</b></div>
+    <div class="track-rail" role="presentation"><div id="teacher-progress" class="track-fill"></div></div>
+  </div>
+  <div class="track-total" id="hud-total">終點 100 m</div>
+</section>
+<div id="celebration" role="status" hidden><strong>抵達終點！</strong></div>
+<div id="overlay" data-screen="home"><div id="panel"></div></div>
+<button id="stroke" class="primary" hidden><kbd>SPACE</kbd><span id="stroke-text">點擊加速</span></button>
+<small id="status" aria-live="polite"></small>
+</section>
+</main>
+<script src="questions.js"></script>
+<script src="sound.js"></script>
+<script src="campus.js"></script>
+<script src="sketch.js"></script>
+</body>
+</html>
