@@ -1,0 +1,56 @@
+name: Publish EdTech Sports Day
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore V10 game source
+        shell: bash
+        run: |
+          if compgen -G 'game-part-*.zip' > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/edtech-source"
+            for part in game-part-*.zip; do
+              unzip -oq "$part" -d "$RUNNER_TEMP/edtech-source"
+            done
+            test -f "$RUNNER_TEMP/edtech-source/index.html"
+            test -f "$RUNNER_TEMP/edtech-source/campus.js"
+            cp -a "$RUNNER_TEMP/edtech-source/." .
+            git rm -- game-part-*.zip
+            git add -A
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Restore complete EdTech Sports Day V10 game source'
+            git push origin HEAD:main
+          fi
+          test -f index.html
+          mkdir -p "$RUNNER_TEMP/edtech-pages"
+          cp index.html *.js ui.css "$RUNNER_TEMP/edtech-pages/"
+          cp -a background campus player sound teacher ui data "$RUNNER_TEMP/edtech-pages/"
+          touch "$RUNNER_TEMP/edtech-pages/.nojekyll"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/edtech-pages
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy pages
+        id: deployment
+        uses: actions/deploy-pages@v4
